@@ -1,6 +1,8 @@
 package com.securepasswordmanager.securepasswordmanager.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import org.apache.coyote.BadRequestException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -68,6 +70,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ErrorResponse> handleAppException(AppException e, HttpServletRequest request) {
         return buildErrorResponse(e.getStatus(), e.getMessage(), request, null);
+    }
+
+    // ------------BadRequest Exception handler-------------
+    public ResponseEntity<ErrorResponse> handleBadRequestException(BadRequestException e, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, e.getMessage(), request, null);
     }
 
 //    -------------Default exception handler-------------

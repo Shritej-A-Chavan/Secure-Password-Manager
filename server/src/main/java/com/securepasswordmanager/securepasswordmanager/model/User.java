@@ -32,4 +32,8 @@ public class User {
 
     private boolean enabled;
     private boolean verified;
+
+    private boolean vaultInitialized;
+    private String vaultSalt;
+    private String vaultVerifier;
 }
