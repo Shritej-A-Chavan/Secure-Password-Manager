@@ -14,3 +14,17 @@ export const setupVault = async (data: {
     throw new Error(message);
   }
 };
+
+export const getVaultMeta = async () => {
+  try {
+    const response = await api.get("/vault/meta");
+
+    return response.data;
+  } catch (error: any) {
+    const message =
+      error?.response?.data?.message ||
+      "Failed to fetch vault metadata";
+
+    throw new Error(message);
+  }
+};
