@@ -1,14 +1,10 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { SiGithub, SiX } from "react-icons/si";
 import { FaLinkedinIn } from "react-icons/fa";
-import { useState } from "react";
 
 export default function Footer() {
-  const [email, setEmail] = useState("");
-
   return (
     <footer className="relative bg-black text-white border-t border-white/10 overflow-hidden">
       {/* Subtle Grid */}
@@ -20,39 +16,6 @@ export default function Footer() {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-125 h-50 bg-white/10 blur-[120px]" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 py-20">
-        {/* CTA */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          className="text-center mb-16"
-        >
-          <h2 className="text-3xl md:text-4xl font-semibold mb-4">
-            Start securing your passwords today.
-          </h2>
-
-          <p className="text-white/60 mb-6 max-w-lg mx-auto">
-            Zero-knowledge encryption. No compromises. Built for people who care
-            about security.
-          </p>
-
-          {/* Email */}
-          <div className="flex justify-center">
-            <div className="flex items-center bg-white/5 border border-white/10 rounded-full px-2 py-2 backdrop-blur-lg focus-within:border-white/30 transition">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="bg-transparent outline-none px-4 text-sm w-52 md:w-72"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-
-              <button className="flex items-center gap-2 bg-white text-black text-sm px-4 py-2 rounded-full hover:scale-105 transition">
-                Subscribe <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
-        </motion.div>
-
         {/* Main */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
           {/* Brand */}
