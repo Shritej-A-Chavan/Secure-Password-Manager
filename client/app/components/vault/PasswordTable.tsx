@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, Copy, Check, Pencil, Trash2 } from "lucide-react";
+
 import { getPasswords } from "@/services/getPasswords.service";
+import { useVaultStore } from "@/store/vault.store";
+import { toast } from "sonner";
+import AddPasswordModal from "../AddPasswordModal";
+import { deletePassword } from "@/services/deletePassword.service";
 
 interface Password {
   id: number;
@@ -13,13 +18,31 @@ interface Password {
 }
 
 export default function PasswordTable() {
+  const vaultKey = useVaultStore((state) => state.vaultKey);
+
   const [passwords, setPasswords] = useState<Password[]>([]);
+
+  const [decryptedPasswords, setDecryptedPasswords] = useState<
+    Record<number, string>
+  >({});
+
   const [visibleId, setVisibleId] = useState<number | null>(null);
+
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const [page, setPage] = useState(0);
+
   const [totalPages, setTotalPages] = useState(0);
+
   const [totalEntries, setTotalEntries] = useState(0);
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+
+  const [selectedPassword, setSelectedPassword] = useState<Password | null>(
+    null
+  );
+
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const ITEMS_PER_PAGE = 5;
 
@@ -37,6 +60,56 @@ export default function PasswordTable() {
     setTotalEntries(data.totalElements);
   };
 
+  const decryptPassword = async (item: Password) => {
+    try {
+      if (!vaultKey) {
+        return toast.error("Vault is locked");
+      }
+
+      /*
+       Extract encrypted payload
+      */
+      const combined = Uint8Array.from(atob(item.password), (c) =>
+        c.charCodeAt(0)
+      );
+
+      /*
+       First 12 bytes = IV
+      */
+      const iv = combined.slice(0, 12);
+
+      /*
+       Remaining bytes = encrypted content
+      */
+      const encrypted = combined.slice(12);
+
+      /*
+       Decrypt
+      */
+      const decryptedBuffer = await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv,
+        },
+        vaultKey,
+        encrypted
+      );
+
+      const decryptedPassword = new TextDecoder().decode(decryptedBuffer);
+
+      setDecryptedPasswords((prev) => ({
+        ...prev,
+        [item.id]: decryptedPassword,
+      }));
+
+      setVisibleId(item.id);
+    } catch (error) {
+      console.error(error);
+
+      toast.error("Failed to decrypt password");
+    }
+  };
+
   useEffect(() => {
     if (!visibleId) return;
 
@@ -47,7 +120,21 @@ export default function PasswordTable() {
     return () => clearTimeout(timer);
   }, [visibleId]);
 
-  const handleCopy = (password: string, id: number) => {
+  const maskPassword = (encrypted?: string) => {
+    if (!encrypted) return "••••••••";
+
+    if (encrypted.length <= 4) return encrypted;
+
+    return encrypted.slice(0, 2) + "****" + encrypted.slice(-2);
+  };
+
+  const handleCopy = (id: number) => {
+    const password = decryptedPasswords[id];
+
+    if (!password) {
+      return toast.error("Reveal password first");
+    }
+
     navigator.clipboard.writeText(password);
 
     setCopiedId(id);
@@ -55,6 +142,69 @@ export default function PasswordTable() {
     setTimeout(() => {
       setCopiedId(null);
     }, 1500);
+
+    toast.success("Password copied");
+  };
+
+  const handleEdit = async (item: Password) => {
+    try {
+      if (!vaultKey) {
+        return toast.error("Vault is locked");
+      }
+
+      const combined = Uint8Array.from(atob(item.password), (c) =>
+        c.charCodeAt(0)
+      );
+
+      const iv = combined.slice(0, 12);
+
+      const encrypted = combined.slice(12);
+
+      const decryptedBuffer = await crypto.subtle.decrypt(
+        {
+          name: "AES-GCM",
+          iv,
+        },
+        vaultKey,
+        encrypted
+      );
+
+      const decryptedPassword = new TextDecoder().decode(decryptedBuffer);
+
+      setSelectedPassword({
+        ...item,
+        password: decryptedPassword,
+      });
+
+      setEditModalOpen(true);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load password");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this password?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(id);
+
+      await deletePassword(id);
+
+      toast.success("Password deleted");
+
+      fetchPasswords();
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message || "Failed to delete password"
+      );
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -67,18 +217,18 @@ export default function PasswordTable() {
 
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/5 backdrop-blur-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full table-fixed">
             <thead className="border-b border-white/10 bg-white/5">
               <tr className="text-left text-sm text-white/50">
-                <th className="px-6 py-4">Website</th>
+                <th className="w-[15%] px-6 py-4">Website</th>
 
-                <th className="px-6 py-4">Username</th>
+                <th className="w-[28%] px-6 py-4">Username</th>
 
-                <th className="px-6 py-4">Password</th>
+                <th className="w-[30%] px-6 py-4">Password</th>
 
-                <th className="px-6 py-4">Updated</th>
+                <th className="w-[12%] px-6 py-4">Updated</th>
 
-                <th className="px-6 py-4">Actions</th>
+                <th className="w-[180px] px-6 py-4">Actions</th>
               </tr>
             </thead>
 
@@ -87,26 +237,47 @@ export default function PasswordTable() {
                 passwords.map((item) => (
                   <tr
                     key={item.id}
-                    className="border-b border-white/5 transition hover:bg-white/5"
+                    className="border-b border-white/5 hover:bg-white/5 transition"
                   >
-                    <td className="px-6 py-4 text-white">{item.site}</td>
-
-                    <td className="px-6 py-4 text-white/70">{item.username}</td>
-
-                    <td className="px-6 py-4 font-mono text-cyan-300">
-                      {visibleId === item.id ? item.password : "••••••••"}
+                    <td className="px-6 py-4 text-white break-words">
+                      {item.site}
                     </td>
 
-                    <td className="px-6 py-4 text-white/50">
+                    <td className="px-6 py-4 text-white/70 break-words">
+                      {item.username}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <div
+                        className="
+                  min-h-[24px]
+                  font-mono
+                  text-cyan-300
+                  whitespace-normal
+                  break-all
+                "
+                      >
+                        {visibleId === item.id
+                          ? decryptedPasswords[item.id]
+                          : maskPassword(item.password)}
+                      </div>
+                    </td>
+
+                    <td className="px-6 py-4 text-white/50 whitespace-nowrap">
                       {new Date(item.updatedAt).toLocaleDateString()}
                     </td>
 
                     <td className="px-6 py-4">
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
                         <button
-                          onClick={() =>
-                            setVisibleId(visibleId === item.id ? null : item.id)
-                          }
+                          onClick={() => {
+                            if (visibleId === item.id) {
+                              setVisibleId(null);
+                              return;
+                            }
+
+                            decryptPassword(item);
+                          }}
                           className="rounded-lg p-2 hover:bg-white/10"
                         >
                           {visibleId === item.id ? (
@@ -117,7 +288,7 @@ export default function PasswordTable() {
                         </button>
 
                         <button
-                          onClick={() => handleCopy(item.password, item.id)}
+                          onClick={() => handleCopy(item.id)}
                           className="rounded-lg p-2 hover:bg-white/10"
                         >
                           {copiedId === item.id ? (
@@ -127,11 +298,23 @@ export default function PasswordTable() {
                           )}
                         </button>
 
-                        <button className="rounded-lg p-2 hover:bg-white/10">
+                        <button
+                          onClick={() => handleEdit(item)}
+                          className="rounded-lg p-2 hover:bg-white/10"
+                        >
                           <Pencil size={16} />
                         </button>
 
-                        <button className="rounded-lg p-2 hover:bg-white/10">
+                        <button
+                          onClick={() => handleDelete(item.id)}
+                          disabled={deletingId === item.id}
+                          className="
+                            rounded-lg
+                            p-2
+                            hover:bg-white/10
+                            disabled:opacity-50
+                           "
+                        >
                           <Trash2 size={16} className="text-red-400" />
                         </button>
                       </div>
@@ -149,7 +332,7 @@ export default function PasswordTable() {
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 px-6 py-4">
+        <div className="flex items-center justify-between border-t border-white/10 px-6 py-2">
           <button
             disabled={page === 0}
             onClick={() => setPage((prev) => prev - 1)}
@@ -171,6 +354,23 @@ export default function PasswordTable() {
           </button>
         </div>
       </div>
+
+      <AddPasswordModal
+        open={editModalOpen}
+        onOpenChange={(open) => {
+          setEditModalOpen(open);
+
+          if (!open) {
+            setSelectedPassword(null);
+          }
+        }}
+        mode="edit"
+        id={selectedPassword?.id}
+        site={selectedPassword?.site}
+        username={selectedPassword?.username}
+        password={selectedPassword?.password}
+        onSuccess={fetchPasswords}
+      />
     </section>
   );
 }

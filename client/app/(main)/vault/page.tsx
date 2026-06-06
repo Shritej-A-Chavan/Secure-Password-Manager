@@ -1,7 +1,6 @@
 "use client";
 
 import VaultHero from "@/app/components/vault/VaultHero";
-import VaultStats from "@/app/components/vault/VaultStats";
 import PasswordTable from "@/app/components/vault/PasswordTable";
 import { useAuthStore } from "@/store/auth.store";
 import NotLoggedIn from "@/app/components/NotLoggedIn";
@@ -36,7 +35,6 @@ export default function VaultPage() {
     <main className="relative z-10 pt-28 pb-16">
       <div className="mx-auto max-w-7xl px-6 space-y-8">
         <VaultHero />
-        <VaultStats />
         <PasswordTable />
       </div>
     </main>

@@ -7,6 +7,6 @@ import lombok.Data;
 @AllArgsConstructor
 public class CredentialDto {
     private String site;
-    private String url;
+    private String username;
     private String password;
 }

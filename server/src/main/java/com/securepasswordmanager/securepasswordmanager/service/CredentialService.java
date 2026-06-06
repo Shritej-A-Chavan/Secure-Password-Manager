@@ -1,6 +1,7 @@
 package com.securepasswordmanager.securepasswordmanager.service;
 
 import com.securepasswordmanager.securepasswordmanager.dto.CredentialDto;
+import com.securepasswordmanager.securepasswordmanager.dto.CredentialResponse;
 import com.securepasswordmanager.securepasswordmanager.exception.ResourceAlreadyExistsException;
 import com.securepasswordmanager.securepasswordmanager.exception.ResourceNotFoundException;
 import com.securepasswordmanager.securepasswordmanager.model.Credential;
@@ -8,7 +9,12 @@ import com.securepasswordmanager.securepasswordmanager.model.User;
 import com.securepasswordmanager.securepasswordmanager.repository.CredentialRepository;
 import com.securepasswordmanager.securepasswordmanager.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -24,20 +30,42 @@ public class CredentialService {
 
         return new CredentialDto(
                 credential.getSite(),
-                credential.getUrl(),
-                credential.getPassword()
-        );
+                credential.getUsername(),
+                credential.getPassword());
+    }
+
+    public Page<CredentialResponse> getAllCredentials(String email, int page, int size) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found with email: " + email));
+
+        if (!user.isVaultInitialized()) {
+            throw new IllegalStateException("Vault not initialized");
+        }
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("updatedAt").descending());
+
+        return credentialRepository
+                .findByUserEmail(email, pageable)
+                .map(credential -> CredentialResponse.builder()
+                        .id(credential.getId())
+                        .site(credential.getSite())
+                        .username(credential.getUsername())
+                        .password(credential.getPassword())
+                        .updatedAt(credential.getUpdatedAt())
+                        .build());
     }
 
     public CredentialDto save(String email, CredentialDto credentialDto) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found with email: " + email));
 
         try {
 
             Credential newCredential = new Credential();
             newCredential.setSite(credentialDto.getSite());
-            newCredential.setUrl(credentialDto.getUrl());
+            newCredential.setUsername(credentialDto.getUsername());
             newCredential.setPassword(credentialDto.getPassword());
             newCredential.setUser(user);
 
@@ -45,9 +73,8 @@ public class CredentialService {
 
             return new CredentialDto(
                     saved.getSite(),
-                    saved.getUrl(),
-                    saved.getPassword()
-            );
+                    saved.getUsername(),
+                    saved.getPassword());
         } catch (DataIntegrityViolationException e) {
             throw new ResourceAlreadyExistsException("Credential already exists for this site or url");
         }
@@ -59,15 +86,14 @@ public class CredentialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Credential not found"));
 
         credential.setSite(credentialDto.getSite());
-        credential.setUrl(credentialDto.getUrl());
+        credential.setUsername(credentialDto.getUsername());
         credential.setPassword(credentialDto.getPassword());
         Credential saved = credentialRepository.save(credential);
 
         return new CredentialDto(
                 saved.getSite(),
-                saved.getUrl(),
-                saved.getPassword()
-        );
+                saved.getUsername(),
+                saved.getPassword());
     }
 
     public void deleteCredential(String email, Long id) {
