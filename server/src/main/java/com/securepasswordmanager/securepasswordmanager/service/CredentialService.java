@@ -29,9 +29,11 @@ public class CredentialService {
                 .orElseThrow(() -> new ResourceNotFoundException("Credential not found"));
 
         return new CredentialDto(
+                credential.getId(),
                 credential.getSite(),
                 credential.getUsername(),
-                credential.getPassword());
+                credential.getPassword(),
+                credential.getUpdatedAt());
     }
 
     public Page<CredentialResponse> getAllCredentials(String email, int page, int size) {
@@ -72,9 +74,12 @@ public class CredentialService {
             Credential saved = credentialRepository.save(newCredential);
 
             return new CredentialDto(
+                    saved.getId(),
                     saved.getSite(),
                     saved.getUsername(),
-                    saved.getPassword());
+                    saved.getPassword(),
+                    saved.getUpdatedAt());
+
         } catch (DataIntegrityViolationException e) {
             throw new ResourceAlreadyExistsException("Credential already exists for this site or url");
         }
@@ -91,9 +96,11 @@ public class CredentialService {
         Credential saved = credentialRepository.save(credential);
 
         return new CredentialDto(
+                saved.getId(),
                 saved.getSite(),
                 saved.getUsername(),
-                saved.getPassword());
+                saved.getPassword(),
+                saved.getUpdatedAt());
     }
 
     public void deleteCredential(String email, Long id) {

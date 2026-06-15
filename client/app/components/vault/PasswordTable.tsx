@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import AddPasswordModal from "../AddPasswordModal";
 import { deletePassword } from "@/services/deletePassword.service";
 
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
 interface Password {
   id: number;
   site: string;
@@ -17,10 +19,14 @@ interface Password {
   updatedAt: string;
 }
 
+interface PasswordResponse {
+  content: Password[];
+  totalPages: number;
+  totalElements: number;
+}
+
 export default function PasswordTable() {
   const vaultKey = useVaultStore((state) => state.vaultKey);
-
-  const [passwords, setPasswords] = useState<Password[]>([]);
 
   const [decryptedPasswords, setDecryptedPasswords] = useState<
     Record<number, string>
@@ -32,10 +38,6 @@ export default function PasswordTable() {
 
   const [page, setPage] = useState(0);
 
-  const [totalPages, setTotalPages] = useState(0);
-
-  const [totalEntries, setTotalEntries] = useState(0);
-
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   const [selectedPassword, setSelectedPassword] = useState<Password | null>(
@@ -46,19 +48,36 @@ export default function PasswordTable() {
 
   const ITEMS_PER_PAGE = 5;
 
-  useEffect(() => {
-    fetchPasswords();
-  }, [page]);
+  const queryClient = useQueryClient();
 
-  const fetchPasswords = async () => {
-    const data = await getPasswords(page, ITEMS_PER_PAGE);
+  const { data, isLoading, isError } = useQuery<PasswordResponse>({
+    queryKey: ["passwords", page],
+    queryFn: () => getPasswords(page, ITEMS_PER_PAGE),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
 
-    if (!data) return;
+  const deleteMutation = useMutation({
+    mutationFn: deletePassword,
 
-    setPasswords(data.content);
-    setTotalPages(data.totalPages);
-    setTotalEntries(data.totalElements);
-  };
+    onSuccess: () => {
+      toast.success("Password deleted");
+
+      queryClient.invalidateQueries({
+        queryKey: ["passwords"],
+      });
+    },
+
+    onError: (error: any) => {
+      toast.error(
+        error?.response?.data?.message || "Failed to delete password"
+      );
+    },
+  });
+
+  const passwords: Password[] = data?.content ?? [];
+  const totalPages = data?.totalPages ?? 0;
+  const totalEntries = data?.totalElements ?? 0;
 
   const decryptPassword = async (item: Password) => {
     try {
@@ -66,26 +85,14 @@ export default function PasswordTable() {
         return toast.error("Vault is locked");
       }
 
-      /*
-       Extract encrypted payload
-      */
       const combined = Uint8Array.from(atob(item.password), (c) =>
         c.charCodeAt(0)
       );
 
-      /*
-       First 12 bytes = IV
-      */
       const iv = combined.slice(0, 12);
 
-      /*
-       Remaining bytes = encrypted content
-      */
       const encrypted = combined.slice(12);
 
-      /*
-       Decrypt
-      */
       const decryptedBuffer = await crypto.subtle.decrypt(
         {
           name: "AES-GCM",
@@ -105,7 +112,6 @@ export default function PasswordTable() {
       setVisibleId(item.id);
     } catch (error) {
       console.error(error);
-
       toast.error("Failed to decrypt password");
     }
   };
@@ -193,19 +199,39 @@ export default function PasswordTable() {
     try {
       setDeletingId(id);
 
-      await deletePassword(id);
-
-      toast.success("Password deleted");
-
-      fetchPasswords();
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message || "Failed to delete password"
-      );
+      await deleteMutation.mutateAsync(id);
     } finally {
       setDeletingId(null);
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="rounded-3xl border border-white/10 bg-white/5 p-8">
+        Loading passwords...
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-3xl border border-white/10 bg-white/5 p-8">
+        Failed to load passwords.
+      </div>
+    );
+  }
+
+  if (passwords.length === 0) {
+    return (
+      <div className="rounded-xl border p-8 text-center">
+        <h3 className="font-semibold">No passwords found</h3>
+
+        <p className="mt-2 text-sm text-muted-foreground">
+          Add your first password to get started.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <section className="space-y-5">
@@ -369,7 +395,15 @@ export default function PasswordTable() {
         site={selectedPassword?.site}
         username={selectedPassword?.username}
         password={selectedPassword?.password}
-        onSuccess={fetchPasswords}
+        onSuccess={async () => {
+          await queryClient.invalidateQueries({
+            queryKey: ["passwords"],
+          });
+
+          await queryClient.refetchQueries({
+            queryKey: ["passwords"],
+          });
+        }}
       />
     </section>
   );

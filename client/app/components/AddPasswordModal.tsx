@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useVaultStore } from "@/store/vault.store";
 import { addPassword } from "@/services/addPasswords.service";
 import { updatePassword } from "@/services/updatePassword.service";
+import { useQueryClient } from "@tanstack/react-query";
 
 interface AddPasswordModalProps {
   open: boolean;
@@ -29,7 +30,7 @@ interface AddPasswordModalProps {
   username?: string;
   password?: string;
 
-  onSuccess?: () => void;
+  onSuccess?: () => Promise<void> | void;
 }
 
 export default function AddPasswordModal({
@@ -46,6 +47,7 @@ export default function AddPasswordModal({
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
     id,
@@ -143,7 +145,13 @@ export default function AddPasswordModal({
         toast.success("Password updated successfully");
       }
 
-      onSuccess?.();
+      await queryClient.invalidateQueries({
+        queryKey: ["passwords"],
+      });
+
+      if (onSuccess) {
+        await Promise.resolve(onSuccess());
+      }
 
       setFormData({
         id: undefined,
