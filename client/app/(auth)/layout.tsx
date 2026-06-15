@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "sonner";
 import AuthNavbar from "../components/AuthNavbar";
 import AuthFooter from "../components/AuthFooter";
+import QueryProvider from "../providers/QueryProvider";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,7 +29,6 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-
   return (
     <html
       lang="en"
@@ -38,24 +38,25 @@ export default async function RootLayout({
         geistSans.variable,
         geistMono.variable,
         "font-sans",
-        geist.variable,
+        geist.variable
       )}
     >
       <body className="min-h-full flex flex-col text-white bg-zinc-950">
         <div className="min-h-screen w-full relative">
-          
           {/* CONTENT */}
-          <AuthNavbar />
-          <div className="relative z-10">{children}</div>
-          <AuthFooter />
-          <Toaster
-            position="top-right"
-            closeButton
-            toastOptions={{
-              className:
-                "bg-zinc-900 border border-zinc-800 text-zinc-200 shadow-lg",
-            }}
-          />
+          <QueryProvider>
+            <AuthNavbar />
+            <div className="relative z-10">{children}</div>
+            <AuthFooter />
+            <Toaster
+              position="top-right"
+              closeButton
+              toastOptions={{
+                className:
+                  "bg-zinc-900 border border-zinc-800 text-zinc-200 shadow-lg",
+              }}
+            />
+          </QueryProvider>
         </div>
       </body>
     </html>

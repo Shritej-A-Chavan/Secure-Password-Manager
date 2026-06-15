@@ -1,6 +1,5 @@
 package com.securepasswordmanager.securepasswordmanager.service;
 
-import com.securepasswordmanager.securepasswordmanager.dto.CredentialDto;
 import com.securepasswordmanager.securepasswordmanager.dto.UserDetailsDto;
 import com.securepasswordmanager.securepasswordmanager.dto.UserResponseDto;
 import com.securepasswordmanager.securepasswordmanager.exception.ResourceNotFoundException;
@@ -14,7 +13,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class UserService  {
+public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -26,16 +25,7 @@ public class UserService  {
         userResponseDto.setId(user.getId());
         userResponseDto.setUsername(user.getUsername());
         userResponseDto.setEmail(user.getEmail());
-        userResponseDto.setCredentials(
-                user.getCredentials()
-                        .stream()
-                        .map(credential -> new CredentialDto(
-                                credential.getSite(),
-                                credential.getUrl(),
-                                credential.getPassword() // encrypted
-                        ))
-                        .toList()
-        );
+        userResponseDto.setVaultInitialized(user.isVaultInitialized());
 
         return userResponseDto;
     }
@@ -51,7 +41,8 @@ public class UserService  {
 
         try {
             User saved = userRepository.save(user);
-            return new UserResponseDto(saved.getId(), saved.getUsername(), saved.getEmail(), null);
+            return new UserResponseDto(saved.getId(), saved.getUsername(), saved.getEmail(),
+                    saved.isVaultInitialized());
         } catch (DataIntegrityViolationException e) {
             throw new ResourceAlreadyExistsException("User with email " + email + " already exists");
         }

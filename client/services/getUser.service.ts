@@ -2,10 +2,10 @@ import api from "@/lib/api";
 
 export const loggedInUser = async () => {
   try {
-    const res = await api.get("/users/me", {
-      withCredentials: true
+    const res = await api.get("/users", {
+      withCredentials: true,
     });
-    return res.data.user;
+    return res.data;
   } catch (error: any) {
     return null;
   }

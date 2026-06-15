@@ -45,8 +45,9 @@ public class AuthService {
             user.setVerified(false);
             User saved = userRepository.save(user);
 
-            return new UserResponseDto(saved.getId(), saved.getUsername(), saved.getEmail(), null);
-        } catch(DataIntegrityViolationException exception) {
+            return new UserResponseDto(saved.getId(), saved.getUsername(), saved.getEmail(),
+                    saved.isVaultInitialized());
+        } catch (DataIntegrityViolationException exception) {
             throw new ResourceAlreadyExistsException("An account with this email already exists");
         }
     }
@@ -58,7 +59,7 @@ public class AuthService {
         } catch (Exception e) {
             throw new EmailVerificationException("Invalid or tampered token");
         }
-        
+
         if (claims.getExpiration().before(Date.from(Instant.now()))) {
             throw new EmailVerificationException("Email verification link has expired");
         }
@@ -76,7 +77,7 @@ public class AuthService {
     }
 
     public void sendVerificationMail(String email) {
-        if(email == null)
+        if (email == null)
             throw new EmailVerificationException("Please provide valid email id");
 
         User user = userRepository.findByEmail(email)
@@ -90,31 +91,27 @@ public class AuthService {
         String body = EmailUtil.buildEmailBody(user.getUsername(), verificationLink);
 
         emailService.sendMail(
-            new EmailDto(
-                user.getEmail(),
-                "Verify your email",
-                body
-            )
-        );
+                new EmailDto(
+                        user.getEmail(),
+                        "Verify your email",
+                        body));
     }
-    
+
     public String authenticate(LoginDto loginDto) {
         Authentication authentication = authenticationManager.authenticate(
-            new UsernamePasswordAuthenticationToken(
-                loginDto.getEmail(),
-                loginDto.getPassword()
-            )
-        );
-    
+                new UsernamePasswordAuthenticationToken(
+                        loginDto.getEmail(),
+                        loginDto.getPassword()));
+
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-    
+
         User user = userRepository.findByEmail(userDetails.getUsername())
-            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-    
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
         if (!user.isVerified()) {
             throw new EmailVerificationException("EMAIL_NOT_VERIFIED");
         }
-    
+
         return jwtService.generateToken(userDetails.getUsername());
     }
 }
