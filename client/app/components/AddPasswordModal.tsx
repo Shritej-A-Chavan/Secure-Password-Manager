@@ -19,6 +19,7 @@ import { useVaultStore } from "@/store/vault.store";
 import { addPassword } from "@/services/addPasswords.service";
 import { updatePassword } from "@/services/updatePassword.service";
 import { useQueryClient } from "@tanstack/react-query";
+import { getPasswordStrength } from "@/services/passwordStrength.service";
 
 interface AddPasswordModalProps {
   open: boolean;
@@ -55,6 +56,30 @@ export default function AddPasswordModal({
     username,
     password,
   });
+
+  const passwordStrength = getPasswordStrength(formData.password);
+
+  const strengthTextColor =
+    passwordStrength.label === "Weak"
+      ? "text-red-400"
+      : passwordStrength.label === "Medium"
+      ? "text-yellow-400"
+      : passwordStrength.label === "Strong"
+      ? "text-cyan-400"
+      : passwordStrength.label === "Very Strong"
+      ? "text-green-400"
+      : "text-white";
+
+  const strengthBarColor =
+    passwordStrength.label === "Weak"
+      ? "bg-red-400"
+      : passwordStrength.label === "Medium"
+      ? "bg-yellow-400"
+      : passwordStrength.label === "Strong"
+      ? "bg-cyan-400"
+      : passwordStrength.label === "Very Strong"
+      ? "bg-green-400"
+      : "bg-white/20";
 
   useEffect(() => {
     setFormData({
@@ -278,6 +303,21 @@ export default function AddPasswordModal({
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-white/50">Password Strength</span>
+
+                <span className={`font-medium ${strengthTextColor}`}>
+                  {passwordStrength.label}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${strengthBarColor}`}
+                  style={{
+                    width: `${(passwordStrength.score / 5) * 100}%`,
+                  }}
+                />
               </div>
             </div>
 
