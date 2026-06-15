@@ -25,7 +25,11 @@ interface PasswordResponse {
   totalElements: number;
 }
 
-export default function PasswordTable() {
+interface PasswordTableProps {
+  search: string;
+}
+
+export default function PasswordTable({ search }: PasswordTableProps) {
   const vaultKey = useVaultStore((state) => state.vaultKey);
 
   const [decryptedPasswords, setDecryptedPasswords] = useState<
@@ -51,8 +55,8 @@ export default function PasswordTable() {
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError } = useQuery<PasswordResponse>({
-    queryKey: ["passwords", page],
-    queryFn: () => getPasswords(page, ITEMS_PER_PAGE),
+    queryKey: ["passwords", page, search],
+    queryFn: () => getPasswords(page, ITEMS_PER_PAGE, search),
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
@@ -115,6 +119,10 @@ export default function PasswordTable() {
       toast.error("Failed to decrypt password");
     }
   };
+
+  useEffect(() => {
+    setPage(0);
+  }, [search]);
 
   useEffect(() => {
     if (!visibleId) return;
@@ -224,10 +232,14 @@ export default function PasswordTable() {
   if (passwords.length === 0) {
     return (
       <div className="rounded-xl border p-8 text-center">
-        <h3 className="font-semibold">No passwords found</h3>
+        <h3 className="font-semibold">
+          {search ? "No matching passwords found" : "No passwords found"}
+        </h3>
 
         <p className="mt-2 text-sm text-muted-foreground">
-          Add your first password to get started.
+          {search
+            ? `No results found for "${search}"`
+            : "Add your first password to get started."}
         </p>
       </div>
     );
@@ -350,7 +362,9 @@ export default function PasswordTable() {
               ) : (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-white/50">
-                    No passwords found
+                    {search
+                      ? `No results found for "${search}"`
+                      : "No passwords found"}
                   </td>
                 </tr>
               )}

@@ -5,7 +5,6 @@ import { Shield, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import VaultSearch from "./VaultSearch";
 import AddPasswordModal from "../AddPasswordModal";
 
 export default function VaultHero() {
@@ -50,8 +49,6 @@ export default function VaultHero() {
             Add Password
           </Button>
         </div>
-
-        <VaultSearch />
       </section>
 
       <AddPasswordModal open={openModal} onOpenChange={setOpenModal} />
