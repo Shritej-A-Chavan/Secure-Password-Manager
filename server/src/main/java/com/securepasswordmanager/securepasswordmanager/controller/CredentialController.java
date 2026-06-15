@@ -21,10 +21,11 @@ public class CredentialController {
     public ResponseEntity<Page<CredentialResponse>> getAllCredentials(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size) {
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "") String search) {
         String email = userDetails.getUsername();
 
-        Page<CredentialResponse> credentials = credentialService.getAllCredentials(email, page, size);
+        Page<CredentialResponse> credentials = credentialService.getAllCredentials(email, page, size, search);
 
         return ResponseEntity.ok(credentials);
     }

@@ -5,20 +5,14 @@ export const getPasswords = async (
   size: number = 10,
   search: string = ""
 ) => {
-  try {
-    const res = await api.get("/credentials", {
-      params: {
-        page,
-        size,
-        search,
-      },
-      withCredentials: true,
-    });
+  const response = await api.get("/credentials", {
+    params: {
+      page,
+      size,
+      search: search.trim(),
+    },
+    withCredentials: true,
+  });
 
-    console.log(res.data);
-    return res.data;
-  } catch (error: any) {
-    console.error("Failed to fetch passwords:", error);
-    return null;
-  }
+  return response.data;
 };

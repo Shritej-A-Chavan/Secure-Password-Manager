@@ -36,7 +36,7 @@ public class CredentialService {
                 credential.getUpdatedAt());
     }
 
-    public Page<CredentialResponse> getAllCredentials(String email, int page, int size) {
+    public Page<CredentialResponse> getAllCredentials(String email, int page, int size, String search) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User not found with email: " + email));
@@ -47,15 +47,21 @@ public class CredentialService {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by("updatedAt").descending());
 
-        return credentialRepository
-                .findByUserEmail(email, pageable)
-                .map(credential -> CredentialResponse.builder()
-                        .id(credential.getId())
-                        .site(credential.getSite())
-                        .username(credential.getUsername())
-                        .password(credential.getPassword())
-                        .updatedAt(credential.getUpdatedAt())
-                        .build());
+        Page<Credential> credentials;
+
+        if (search == null || search.isBlank()) {
+            credentials = credentialRepository.findByUserEmail(email, pageable);
+        } else {
+            credentials = credentialRepository.searchCredentials(email, search.trim(), pageable);
+        }
+
+        return credentials.map(credential -> CredentialResponse.builder()
+                .id(credential.getId())
+                .site(credential.getSite())
+                .username(credential.getUsername())
+                .password(credential.getPassword())
+                .updatedAt(credential.getUpdatedAt())
+                .build());
     }
 
     public CredentialDto save(String email, CredentialDto credentialDto) {
