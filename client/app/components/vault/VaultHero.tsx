@@ -5,7 +5,7 @@ import { Shield, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
-import AddPasswordModal from "../AddPasswordModal";
+import AddPasswordModal from "../password/AddPasswordModal";
 
 export default function VaultHero() {
   const [openModal, setOpenModal] = useState(false);

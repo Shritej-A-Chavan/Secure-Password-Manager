@@ -6,7 +6,7 @@ import { Eye, EyeOff, Copy, Check, Pencil, Trash2 } from "lucide-react";
 import { getPasswords } from "@/services/getPasswords.service";
 import { useVaultStore } from "@/store/vault.store";
 import { toast } from "sonner";
-import AddPasswordModal from "../AddPasswordModal";
+import AddPasswordModal from "../password/AddPasswordModal";
 import { deletePassword } from "@/services/deletePassword.service";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
