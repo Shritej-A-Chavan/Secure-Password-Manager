@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, Globe, Lock, User } from "lucide-react";
 
 import {
   Dialog,
@@ -12,13 +11,17 @@ import {
 } from "@/components/ui/dialog";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 
 import { useVaultStore } from "@/store/vault.store";
 import { addPassword } from "@/services/addPasswords.service";
 import { updatePassword } from "@/services/updatePassword.service";
 import { useQueryClient } from "@tanstack/react-query";
+
+import { generatePassword } from "@/lib/utils";
+
+import PasswordForm from "./PasswordForm";
+import PasswordGenerator from "./PasswordGenerator";
 
 interface AddPasswordModalProps {
   open: boolean;
@@ -44,10 +47,11 @@ export default function AddPasswordModal({
   onSuccess,
 }: AddPasswordModalProps) {
   const vaultKey = useVaultStore((state) => state.vaultKey);
+  const queryClient = useQueryClient();
 
   const [showPassword, setShowPassword] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
-  const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
     id,
@@ -56,6 +60,9 @@ export default function AddPasswordModal({
     password,
   });
 
+  /**
+   * Sync props → state when modal opens or edits change
+   */
   useEffect(() => {
     setFormData({
       id,
@@ -65,13 +72,40 @@ export default function AddPasswordModal({
     });
   }, [id, site, username, password, open]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  /**
+   * Password generator (fixed strong default)
+   */
+  const handleGeneratePassword = () => {
+    const generated = generatePassword(16);
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      password: generated,
     }));
+
+    setCopied(false);
+    toast.success("Strong password generated");
   };
 
+  /**
+   * Copy generated password
+   */
+  const handleCopyGenerated = async () => {
+    if (!formData.password) {
+      return toast.error("Nothing to copy");
+    }
+
+    await navigator.clipboard.writeText(formData.password);
+
+    setCopied(true);
+    toast.success("Copied to clipboard");
+
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  /**
+   * Submit (encrypt + save/update)
+   */
   const handleSubmit = async () => {
     try {
       if (
@@ -88,14 +122,7 @@ export default function AddPasswordModal({
 
       setLoading(true);
 
-      /**
-       * Generate IV for AES-GCM encryption
-       */
       const iv = crypto.getRandomValues(new Uint8Array(12));
-
-      /**
-       * Encrypt password
-       */
       const encoder = new TextEncoder();
 
       const encryptedBuffer = await crypto.subtle.encrypt(
@@ -107,9 +134,6 @@ export default function AddPasswordModal({
         encoder.encode(formData.password)
       );
 
-      /**
-       * Merge IV + encrypted bytes
-       */
       const encryptedBytes = new Uint8Array(encryptedBuffer);
 
       const combined = new Uint8Array(iv.length + encryptedBytes.length);
@@ -117,9 +141,6 @@ export default function AddPasswordModal({
       combined.set(iv);
       combined.set(encryptedBytes, iv.length);
 
-      /**
-       * Convert to Base64
-       */
       const encryptedPassword = btoa(String.fromCharCode(...combined));
 
       if (mode === "add") {
@@ -203,117 +224,56 @@ export default function AddPasswordModal({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4">
-              <div className="relative">
-                <Globe className="absolute left-3 top-3 h-4 w-4 text-white/40" />
+            {/* FORM */}
+            <PasswordForm
+              formData={formData}
+              setFormData={setFormData}
+              showPassword={showPassword}
+              setShowPassword={setShowPassword}
+            />
 
-                <Input
-                  name="site"
-                  placeholder="Website"
-                  value={formData.site}
-                  onChange={handleChange}
-                  className="
-                    h-12
-                    pl-10
-                    bg-white/5
-                    border-white/10
-                    text-white
-                    placeholder:text-white/40
-                    focus-visible:ring-cyan-500
-                  "
-                />
-              </div>
+            {/* GENERATOR */}
+            <PasswordGenerator
+              password={formData.password}
+              onGenerate={handleGeneratePassword}
+              onCopy={handleCopyGenerated}
+              copied={copied}
+            />
+          </div>
 
-              <div className="relative">
-                <User className="absolute left-3 top-3 h-4 w-4 text-white/40" />
+          {/* ACTIONS */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:justify-end p-6 pt-0">
+            <Button
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+              className="
+                border-white/10
+                bg-transparent
+                text-white
+                hover:bg-white/10
+              "
+            >
+              Cancel
+            </Button>
 
-                <Input
-                  name="username"
-                  placeholder="Username / Email"
-                  value={formData.username}
-                  onChange={handleChange}
-                  className="
-                    h-12
-                    pl-10
-                    bg-white/5
-                    border-white/10
-                    text-white
-                    placeholder:text-white/40
-                    focus-visible:ring-cyan-500
-                  "
-                />
-              </div>
-
-              <div className="relative">
-                <Lock className="absolute left-3 top-3 h-4 w-4 text-white/40" />
-
-                <Input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  placeholder="Password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="
-                    h-12
-                    pl-10
-                    pr-10
-                    bg-white/5
-                    border-white/10
-                    text-white
-                    placeholder:text-white/40
-                    focus-visible:ring-cyan-500
-                  "
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="
-                    absolute
-                    right-3
-                    top-3
-                    text-white/50
-                    hover:text-cyan-400
-                  "
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
-              <Button
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={loading}
-                className="
-                  border-white/10
-                  bg-transparent
-                  text-white
-                  hover:bg-white/10
-                "
-              >
-                Cancel
-              </Button>
-
-              <Button
-                disabled={loading}
-                onClick={handleSubmit}
-                className="
-                  bg-cyan-500
-                  text-black
-                  hover:bg-cyan-400
-                "
-              >
-                {loading
-                  ? mode === "add"
-                    ? "Saving..."
-                    : "Updating..."
-                  : mode === "add"
-                  ? "Save Password"
-                  : "Update Password"}
-              </Button>
-            </div>
+            <Button
+              disabled={loading}
+              onClick={handleSubmit}
+              className="
+                bg-cyan-500
+                text-black
+                hover:bg-cyan-400
+              "
+            >
+              {loading
+                ? mode === "add"
+                  ? "Saving..."
+                  : "Updating..."
+                : mode === "add"
+                ? "Save Password"
+                : "Update Password"}
+            </Button>
           </div>
         </div>
       </DialogContent>

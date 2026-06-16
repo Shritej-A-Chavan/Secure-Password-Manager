@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/services/logout.service";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth.store";
@@ -20,11 +20,22 @@ export default function Navbar() {
 
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const loading = useAuthStore((state) => state.loading);
-  const clearAuth = useAuthStore((state) => state.clearAuth)
+  const clearAuth = useAuthStore((state) => state.clearAuth);
 
   const router = useRouter();
+  const pathname = usePathname();
 
-  // Smooth Scroll
+  const isVaultPage = pathname === "/vault";
+
+  /**
+   * Sync active state based on route
+   */
+  useEffect(() => {
+    if (isVaultPage) {
+      setActive("vault");
+    }
+  }, [isVaultPage]);
+
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -36,17 +47,34 @@ export default function Navbar() {
       top: y,
       behavior: "smooth",
     });
+
+    setActive(id);
   };
 
-  // Scroll blur effect
+  const goToVault = () => {
+    router.push("/vault");
+    setOpen(false);
+    setActive("vault");
+  };
+
+  const goToHome = () => {
+    router.push("/");
+    setOpen(false);
+    setActive("home");
+  };
+
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Active section detection (FIXED)
+  /**
+   * Section observer ONLY on home page
+   */
   useEffect(() => {
+    if (isVaultPage) return;
+
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -60,7 +88,7 @@ export default function Navbar() {
       {
         rootMargin: "-40% 0px -50% 0px",
         threshold: 0,
-      },
+      }
     );
 
     sections.forEach((id) => {
@@ -69,10 +97,14 @@ export default function Navbar() {
     });
 
     return () => observer.disconnect();
-  }, []);
+  }, [isVaultPage]);
 
-  // Animated underline movement
+  /**
+   * Indicator animation (only homepage)
+   */
   useEffect(() => {
+    if (isVaultPage) return;
+
     const activeEl = document.querySelector(`[data-id="${active}"]`);
     if (activeEl && indicatorRef.current) {
       const rect = activeEl.getBoundingClientRect();
@@ -85,38 +117,32 @@ export default function Navbar() {
         rect.left - parentRect.left
       }px)`;
     }
-  }, [active]);
+  }, [active, isVaultPage]);
 
   function loginHandler() {
-    router.push("/login")
+    router.push("/login");
   }
 
   function signupHandler() {
-    router.push("/signup") 
+    router.push("/signup");
   }
 
   function profileHandler() {
-    router.push("/profile")
+    router.push("/profile");
   }
 
   async function logoutHandler() {
     try {
-      await logout()
-      clearAuth()
-      router.push("/")
-      router.refresh()
-    } catch(error: any) {
-      toast.error(error.message)
+      await logout();
+      clearAuth();
+      router.push("/");
+      router.refresh();
+    } catch (error: any) {
+      toast.error(error.message);
     }
   }
 
-  if (loading) {
-    return (
-      <nav>
-        Loading...
-      </nav>
-    );
-  }
+  if (loading) return <nav>Loading...</nav>;
 
   return (
     <nav className="fixed top-6 z-50 w-full flex justify-center px-4">
@@ -131,7 +157,7 @@ export default function Navbar() {
         <div className="flex items-center justify-between">
           {/* Logo */}
           <div
-            onClick={() => scrollToSection("home")}
+            onClick={goToHome}
             className="text-lg font-semibold cursor-pointer"
           >
             <span className="bg-linear-to-r from-cyan-200 to-cyan-400 bg-clip-text text-transparent">
@@ -148,8 +174,10 @@ export default function Navbar() {
               <button
                 key={sec}
                 data-id={sec}
-                onClick={() => scrollToSection(sec)}
-                className={`relative font-medium capitalize transition-all duration-300
+                onClick={() =>
+                  isVaultPage ? router.push("/") : scrollToSection(sec)
+                }
+                className={`font-medium capitalize transition
                 ${
                   active === sec
                     ? "text-white"
@@ -160,7 +188,20 @@ export default function Navbar() {
               </button>
             ))}
 
-            {/* Sliding Indicator */}
+            {/* Vault always visible */}
+            <button
+              onClick={goToVault}
+              data-id="vault"
+              className={`font-medium transition
+              ${
+                active === "vault"
+                  ? "text-white"
+                  : "text-gray-400 hover:text-white"
+              }`}
+            >
+              Vault
+            </button>
+
             <span
               ref={indicatorRef}
               className="absolute -bottom-1 h-0.5 bg-cyan-400 rounded-full transition-all duration-300"
@@ -168,28 +209,34 @@ export default function Navbar() {
             />
           </div>
 
-          {/* Buttons */}
+          {/* Auth Buttons */}
           {isAuthenticated ? (
             <div className="hidden md:flex items-center gap-2">
-              <Button variant="ghost" className="text-gray-300" onClick={profileHandler} >
+              <Button variant="ghost" onClick={profileHandler}>
                 Profile
               </Button>
-              <Button className="bg-cyan-500 hover:bg-cyan-600 text-black" onClick={logoutHandler}>
+              <Button
+                className="bg-cyan-500 hover:bg-cyan-600 text-black"
+                onClick={logoutHandler}
+              >
                 Logout
               </Button>
             </div>
           ) : (
             <div className="hidden md:flex items-center gap-2">
-              <Button variant="ghost" className="text-gray-300" onClick={loginHandler}>
+              <Button variant="ghost" onClick={loginHandler}>
                 Login
               </Button>
-              <Button className="bg-cyan-500 hover:bg-cyan-600 text-black" onClick={signupHandler}>
+              <Button
+                className="bg-cyan-500 hover:bg-cyan-600 text-black"
+                onClick={signupHandler}
+              >
                 Sign up
               </Button>
             </div>
           )}
 
-          {/* Mobile Toggle */}
+          {/* Mobile */}
           <button
             className="md:hidden text-white"
             onClick={() => setOpen(!open)}
@@ -199,46 +246,60 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Menu (UPGRADED) */}
+      {/* Mobile Menu */}
       {open && (
         <div
           className="absolute top-20 w-[92%] max-w-md mx-auto 
         bg-black/90 backdrop-blur-2xl border border-white/10 
-        rounded-2xl p-6 flex flex-col gap-6 md:hidden animate-in fade-in zoom-in-95"
+        rounded-2xl p-6 flex flex-col gap-6 md:hidden"
         >
           {sections.map((sec) => (
             <button
               key={sec}
               onClick={() => {
-                scrollToSection(sec);
+                isVaultPage ? router.push("/") : scrollToSection(sec);
                 setOpen(false);
               }}
-              className={`text-lg capitalize transition
-              ${active === sec ? "text-cyan-400" : "text-gray-300"}`}
+              className="text-lg text-gray-300 hover:text-white capitalize"
             >
               {sec}
             </button>
           ))}
 
+          <button
+            onClick={goToVault}
+            className="text-lg text-gray-300 hover:text-white"
+          >
+            Vault
+          </button>
 
           {isAuthenticated ? (
             <div className="flex flex-col gap-2 pt-4 border-t border-white/10">
-              <Button variant="ghost" onClick={profileHandler}>Profile</Button>
-              <Button className="bg-cyan-500 text-black" onClick={logoutHandler}>Logout</Button>
+              <Button variant="ghost" onClick={profileHandler}>
+                Profile
+              </Button>
+              <Button
+                className="bg-cyan-500 text-black"
+                onClick={logoutHandler}
+              >
+                Logout
+              </Button>
             </div>
           ) : (
             <div className="flex flex-col gap-2 pt-4 border-t border-white/10">
-              <Button variant="ghost" onClick={loginHandler}>Login</Button>
-              <Button className="bg-cyan-500 text-black" onClick={signupHandler}>Sign up</Button>
+              <Button variant="ghost" onClick={loginHandler}>
+                Login
+              </Button>
+              <Button
+                className="bg-cyan-500 text-black"
+                onClick={signupHandler}
+              >
+                Sign up
+              </Button>
             </div>
           )}
         </div>
       )}
-
-      {/* Glow */}
-      <div className="absolute inset-0 -z-10 flex justify-center pointer-events-none">
-        <div className="w-[60%] h-20 bg-cyan-500/10 blur-3xl rounded-full" />
-      </div>
     </nav>
   );
 }
